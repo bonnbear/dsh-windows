@@ -29,7 +29,7 @@ jobs:
           Get-Process -Name 'DeepSeek Harness' | Stop-Process -Force
           Start-Sleep 4
           $patch = Join-Path $dir 'cordis.patch.yml'
-          @'
+          $fixture = @'
           - id: llm-pi-ai
             config:
               providers:
@@ -39,7 +39,8 @@ jobs:
                   baseURL: https://gateway.example/v1
                   models:
                     - id: test-chat
-          '@ | Set-Content -Path $patch -Encoding UTF8
+          '@
+          [IO.File]::WriteAllText($patch, $fixture + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
           $hash = (Get-FileHash $patch).Hash
           .\Install.ps1 -TestInstall
           $backup = Get-ChildItem $dir -Filter 'cordis.patch.yml.bak-*' | Sort-Object Name -Descending | Select-Object -First 1
@@ -50,4 +51,15 @@ jobs:
           }
           Write-Host 'Verified settings backup and preserved provider settings'
           $result -split "\r?\n" | Where-Object { $_ -match 'searchProvider|fetchProvider' } | Write-Host
-          if (Get-ChildItem $env:APPDATA -Recurse -Filter 'crash-*.log' -ErrorAction SilentlyContinue | Where-Object FullName -Match 'deepseek') { throw 'Crash report found' }
+          if (!(Get-Process 'DeepSeek Harness' | Where-Object MainWindowTitle -eq 'DeepSeek Harness')) { throw 'Workspace unavailable' }
+      - name: Check for desktop boot errors
+        if: always()
+        shell: powershell
+        run: |
+          $reports = Get-ChildItem $env:APPDATA -Recurse -Filter 'crash-*.log' -ErrorAction SilentlyContinue | Where-Object FullName -Match 'deepseek'
+          if ($reports) {
+            foreach ($report in $reports) {
+              Get-Content $report.FullName | Select-String 'error|failed|invalid|missing|exception|conflict' | Select-Object -First 10 | ForEach-Object { $_.Line.Substring(0,[Math]::Min(400,$_.Line.Length)) }
+            }
+            throw 'Crash report found'
+          }
