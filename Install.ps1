@@ -15,7 +15,7 @@ function Get-DesktopPath {
 function Confirm-Signature($file) {
     $sig = Get-AuthenticodeSignature -LiteralPath $file
     Write-Host "$($sig.Status) $($sig.SignerCertificate.Subject)"
-    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'DeepSeek|深度求索') { throw "Cannot verify DeepSeek signature: $file" }
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O="Hangzhou DeepSeek Artificial Intelligence Co\., Ltd\."') { throw "Cannot verify DeepSeek signature: $file" }
 }
 $root = Get-DesktopPath
 if (!$root) {
@@ -50,7 +50,10 @@ if (!(Test-Path -LiteralPath $manifest)) {
         $proc.Refresh()
         Write-Host "Init window: $($proc.MainWindowTitle)"
         if (!$proc.HasExited) { Stop-Process -Id $proc.Id -Force; Start-Sleep 3 }
-    } else { $proc.WaitForExit() }
+    } else {
+        $proc.WaitForExit()
+        Start-Sleep 2
+    }
 }
 if (!(Test-Path -LiteralPath $manifest)) { throw "Missing $manifest. Launch Desktop once, quit it and try again." }
 if (Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue) { throw 'Quit DeepSeek Harness completely (Ctrl+Q) and retry.' }
@@ -79,5 +82,5 @@ if ($TestInstall) {
     $desktop.Refresh()
     if ($desktop.HasExited -or !$desktop.MainWindowHandle -or !$desktop.Responding) { throw 'Desktop failed to reopen.' }
     Write-Host "Reopened: $($desktop.MainWindowTitle)"
-    Get-ChildItem $base -Filter '*.log' -Recurse | Select-Object -First 8 FullName
+    if ($desktop.MainWindowTitle -notlike '*DeepSeek Harness*') { throw 'Unexpected window title' }
 }

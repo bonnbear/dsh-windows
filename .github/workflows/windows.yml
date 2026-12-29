@@ -1,5 +1,8 @@
 name: Windows x64
-on: [workflow_dispatch, push]
+on:
+  workflow_dispatch:
+  push:
+    paths: ['Install.ps1', 'Setup.cmd', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
@@ -7,9 +10,28 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Retrieve original Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh api repos/${{ github.repository }}/releases/assets/964120867 -H 'Accept: application/octet-stream' > DSH.exe
+          if ($LASTEXITCODE) { throw 'Unable to fetch DSH.exe' }
       - name: Verify installer, install plugins and reopen app
         shell: powershell
-        run: .\Install.ps1 -TestInstall
+        run: |
+          .\Install.ps1 -TestInstall -SkipSearch
+          $dir = Join-Path $HOME '.dsh\profiles\desktop'
+          if (Test-Path "$dir\node_modules\dsh-free-search") { throw 'Search should not be installed' }
+          Get-Process -Name 'DeepSeek Harness' | Stop-Process -Force
+          Start-Sleep 4
+          $patch = Join-Path $dir 'cordis.patch.yml'
+          Add-Content -Path $patch -Value '# retain-test' -Encoding UTF8
+          $hash = (Get-FileHash $patch).Hash
+          .\Install.ps1 -TestInstall
+          if ((Get-FileHash $patch).Hash -ne $hash) { throw 'Existing configuration changed' }
+          Write-Host 'Existing configuration preserved'
+          if (Get-ChildItem $env:APPDATA -Recurse -Filter 'crash-*.log' -ErrorAction SilentlyContinue | Where-Object FullName -Match 'deepseek') { throw 'Crash report found' }
