@@ -17,6 +17,8 @@
 | [Context](https://github.com/bowenliang123/dsh-context) | 0.101.3 | 查看上下文、会话时间线和 Token 用量 |
 | [Free Search](https://github.com/DDDMUC/dsh-free-search) | 1.7.2 | 联网检索和网页读取。会接管默认搜索与抓取，搜索词或 URL 可能发给第三方 |
 
+安装插件前，已有的配置文件会备份在当前用户的 .dsh/profiles/desktop 目录内，文件名为 cordis.patch.yml.bak-时间戳。Free Search 可修改搜索与抓取配置。备份仅保存在本机，请妥善保管。
+
 插件以当前用户权限运行。处理敏感资料时建议跳过 Free Search。各插件遵循其上游许可证。
 
 ## 配置自己的 API Key

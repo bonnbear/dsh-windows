@@ -29,9 +29,25 @@ jobs:
           Get-Process -Name 'DeepSeek Harness' | Stop-Process -Force
           Start-Sleep 4
           $patch = Join-Path $dir 'cordis.patch.yml'
-          Add-Content -Path $patch -Value '# retain-test' -Encoding UTF8
+          @'
+          - id: llm-pi-ai
+            config:
+              providers:
+                test-gateway:
+                  apiKeyEnv: TEST_GATEWAY_KEY
+                  api: openai-completions
+                  baseURL: https://gateway.example/v1
+                  models:
+                    - id: test-chat
+          '@ | Set-Content -Path $patch -Encoding UTF8
           $hash = (Get-FileHash $patch).Hash
           .\Install.ps1 -TestInstall
-          if ((Get-FileHash $patch).Hash -ne $hash) { throw 'Existing configuration changed' }
-          Write-Host 'Existing configuration preserved'
+          $backup = Get-ChildItem $dir -Filter 'cordis.patch.yml.bak-*' | Sort-Object Name -Descending | Select-Object -First 1
+          if ((Get-FileHash $backup.FullName).Hash -ne $hash) { throw 'Backup mismatch' }
+          $result = Get-Content $patch -Raw
+          foreach ($value in 'test-gateway','TEST_GATEWAY_KEY','openai-completions','https://gateway.example/v1','test-chat') {
+            if (!$result.Contains($value)) { throw "Missing provider setting $value" }
+          }
+          Write-Host 'Verified settings backup and preserved provider settings'
+          $result -split "\r?\n" | Where-Object { $_ -match 'searchProvider|fetchProvider' } | Write-Host
           if (Get-ChildItem $env:APPDATA -Recurse -Filter 'crash-*.log' -ErrorAction SilentlyContinue | Where-Object FullName -Match 'deepseek') { throw 'Crash report found' }

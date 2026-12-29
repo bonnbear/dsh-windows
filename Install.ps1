@@ -66,6 +66,13 @@ foreach ($name in $plugins.Keys) {
     if ($before.dependencies.$name -and $before.dependencies.$name.TrimStart('^','~') -ne $v) { throw "Existing $name version differs. No plugin changes made." }
     $specs += "$name@$v"
 }
+$settingsPath = Join-Path $folder 'cordis.patch.yml'
+if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+    $backupFile = Join-Path $folder ("cordis.patch.yml.bak-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+    [IO.File]::Copy($settingsPath, $backupFile, $false)
+    if ((Get-FileHash -LiteralPath $settingsPath).Hash -ne (Get-FileHash -LiteralPath $backupFile).Hash) { throw 'Backup verification failed.' }
+    Write-Host "Profile settings backup: $backupFile"
+}
 Write-Host "Installing $specs"
 & $cli plugin --profile desktop add @specs
 if ($LASTEXITCODE -ne 0) { throw "Plugin install failed ($LASTEXITCODE)." }
