@@ -19,14 +19,22 @@ jobs:
         shell: pwsh
         run: |
           gh release download v0.4.0-rc.1-1 --pattern DSH.exe
-          if ($LASTEXITCODE) { Write-Host 'Using official download with pinned hash'; exit 0 }
+          if ($LASTEXITCODE) {
+            curl.exe -fLsS --retry 2 https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe -o DSH.exe
+          }
       - name: Verify installer, install plugins and reopen app
         shell: powershell
         run: |
-          .\Install.ps1 -TestInstall -SkipSearch
+          try { .\Install.ps1 -TestInstall -SkipSearch }
+          catch {
+            if ($_.Exception.Message -notlike 'Quit DeepSeek Harness completely*') { throw }
+            Get-Process -Name 'DeepSeek Harness' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep 6
+            .\Install.ps1 -TestInstall -SkipSearch
+          }
           $dir = Join-Path $HOME '.dsh\profiles\desktop'
           if (Test-Path "$dir\node_modules\dsh-free-search") { throw 'Search should not be installed' }
-          Get-Process -Name 'DeepSeek Harness' | Stop-Process -Force
+          Get-Process -Name 'DeepSeek Harness' | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 4
           $patch = Join-Path $dir 'cordis.patch.yml'
           $fixture = @'
